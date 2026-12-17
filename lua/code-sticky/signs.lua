@@ -26,7 +26,6 @@ function M.refresh(bufnr)
   local status = store.line_status(root, relpath)
 
   local signs = config.options.signs
-  local severity = { issue = 3, question = 2, memo = 1, answered = 1 }
   local kind_for = { issue = "issue", question = "question", memo = "memo", answered = "memo" }
 
   for lnum, cls in pairs(status) do
@@ -37,7 +36,7 @@ function M.refresh(bufnr)
       vim.api.nvim_buf_set_extmark(bufnr, ns, lnum - 1, 0, {
         sign_text = sign.text,
         sign_hl_group = sign.hl,
-        priority = severity[cls] or 1,
+        priority = config.options.sign_priority,
       })
     end
   end

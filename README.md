@@ -133,6 +133,7 @@ require('code-sticky').setup({
   preview = {
     context = 8, -- K プレビューで前後何行を表示するか
   },
+  sign_priority = 10, -- sign の優先度。同じ行に他プラグインの sign があるとき、大きい方が表示される
   signs = {
     memo = { text = 'N', hl = 'DiagnosticSignInfo' },
     question = { text = '?', hl = 'DiagnosticSignWarn' },

@@ -230,6 +230,7 @@ sign と開いている付箋の index が自動で追従する。
 	  preview = {
 	    context = 8,
 	  },
+	  sign_priority = 10, -- 同じ行の他の sign との優先度（大きい方が表示）
 	  signs = {
 	    memo = { text = 'N', hl = 'DiagnosticSignInfo' },
 	    question = { text = '?', hl = 'DiagnosticSignWarn' },

@@ -32,6 +32,8 @@ M.defaults = {
   preview = {
     context = 8,
   },
+  -- sign の優先度。同じ行に他プラグインの sign があるとき、値が大きい方が表示される
+  sign_priority = 10,
   signs = {
     memo = { text = "N", hl = "DiagnosticSignInfo" },
     question = { text = "?", hl = "DiagnosticSignWarn" },
@@ -55,6 +57,7 @@ function M.setup(opts)
       float_keymaps = "table",
       notes_keymaps = "table",
       preview = "table",
+      sign_priority = "number",
       signs = "table",
     }) do
       if opts[key] ~= nil then
