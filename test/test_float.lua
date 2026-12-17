@@ -366,4 +366,67 @@ do
   vim.cmd("%bwipeout!")
 end
 
+-- closing an unedited sticky doesn't write notes.md, so it doesn't burn a
+-- :CodeSticky undo step on a no-op.
+do
+  local root = h.scaffold()
+  write_long_sample(root)
+  store.upsert_notes(root, "lua/sample.lua", 2, nil, { "v1" })
+  store.upsert_notes(root, "lua/sample.lua", 2, 1, { "v2" })
+
+  vim.cmd.edit(root .. "/lua/sample.lua")
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local handle = float.open_at_cursor()
+  vim.api.nvim_win_close(handle.winid, true) -- no edits
+
+  h.ok(store.undo_notes(root), "undo still has the last real change to undo")
+  h.eq({ "v1" }, store.read_notes(root).entries[1].body, "undo reverted the v1 -> v2 edit")
+
+  vim.cmd("%bwipeout!")
+end
+
+-- closing an unedited sticky doesn't clobber an answer appended to that
+-- entry outside Neovim while the sticky was open; an edited sticky is
+-- still saved on close.
+do
+  local root = h.scaffold()
+  write_long_sample(root)
+  store.upsert_notes(root, "lua/sample.lua", 3, nil, { "? why" })
+  store.upsert_notes(root, "lua/sample.lua", 4, nil, { "? how" })
+
+  vim.cmd.edit(root .. "/lua/sample.lua")
+  local code_win = vim.api.nvim_get_current_win()
+  vim.api.nvim_win_set_cursor(code_win, { 3, 0 })
+  local unedited = float.open_at_cursor()
+
+  h.external_edit(store.notes_path(root), function(lines)
+    local out = {}
+    for _, l in ipairs(lines) do
+      table.insert(out, l)
+      if l == "? why" then
+        table.insert(out, "-> because")
+      end
+    end
+    return out
+  end)
+
+  h.no_prompt(function()
+    vim.api.nvim_win_close(unedited.winid, true)
+  end)
+  h.eq({ "? why", "-> because" }, store.read_notes(root).entries[1].body, "external answer survives closing an unedited sticky")
+
+  vim.api.nvim_set_current_win(code_win)
+  vim.api.nvim_win_set_cursor(code_win, { 4, 0 })
+  local edited = float.open_at_cursor()
+  vim.api.nvim_buf_set_lines(edited.bufnr, 0, -1, false, { "? how", "more detail" })
+  h.no_prompt(function()
+    vim.api.nvim_win_close(edited.winid, true)
+  end)
+  local doc = store.read_notes(root)
+  h.eq({ "? how", "more detail" }, doc.entries[2].body, "edited sticky is still saved on close")
+  h.eq({ "? why", "-> because" }, doc.entries[1].body, "and the external answer is kept alongside it")
+
+  vim.cmd("%bwipeout!")
+end
+
 h.finish()

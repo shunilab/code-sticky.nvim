@@ -107,10 +107,17 @@ end
 --- Persist buffer content to notes.md: upsert if non-blank, delete if an
 --- existing entry was emptied out, no-op if a brand-new sticky was left
 --- blank. Safe to call more than once (idempotent from the caller's view).
+--- A buffer with no unsaved edits is not written at all: rewriting its
+--- (possibly stale) body would clobber edits made to notes.md since the
+--- sticky was opened (e.g. an AI agent appending "-> answer") and would
+--- burn a :CodeSticky undo step on a no-op.
 ---@param bufnr integer
 local function flush(bufnr)
   local st = state_by_buf[bufnr]
   if not st or not vim.api.nvim_buf_is_valid(bufnr) then
+    return
+  end
+  if not vim.bo[bufnr].modified then
     return
   end
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
