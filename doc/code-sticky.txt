@@ -201,7 +201,7 @@ sign と開いている付箋の index が自動で追従する。
 
 >
 	require('code-sticky').setup({
-	  root_markers = { '.code-sticky', '.git' },
+	  root_markers = { '.code-sticky', '.git' }, -- 省略時は { dir_name, '.git' }
 	  dir_name = '.code-sticky', -- notes.md / archive.md を置くディレクトリ名
 	  keymaps = {
 	    jump_next = ']n',
@@ -245,6 +245,10 @@ sign と開いている付箋の index が自動で追従する。
 `keymaps`・`float_keymaps`・`notes_keymaps` の各項目は `false` を指定
 するとそのキーマップだけを張らない（例: `float_keymaps = { close = false }`）。
 `float_keymaps.close` は文字列 1 つでも文字列のリストでも指定できる。
+
+`root_markers` を省略すると `{ dir_name, '.git' }` になる。`dir_name` だけ
+を変更しても、そのディレクトリがプロジェクトルートの目印として働く
+（明示した `root_markers` はそのまま使われる）。
 
 `dir_name` を変更した場合も、notes.md / archive.md のバッファローカル
 マップ（|code-sticky-notes-keymaps|）と保存時の sign 再描画は

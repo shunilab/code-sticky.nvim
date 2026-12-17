@@ -66,6 +66,12 @@ function M.setup(opts)
     end
   end
   M.options = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), opts or {})
+  -- The storage directory doubles as a root marker (so a project without
+  -- .git still resolves to wherever its notes live). Keep that true when
+  -- only `dir_name` is customised; an explicit `root_markers` is left alone.
+  if not (opts and opts.root_markers) then
+    M.options.root_markers = { M.options.dir_name, ".git" }
+  end
   return M.options
 end
 

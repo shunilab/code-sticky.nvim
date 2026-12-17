@@ -84,4 +84,28 @@ do
   vim.cmd("%bwipeout!")
 end
 
+-- root_markers follows dir_name unless given explicitly, so a project
+-- without .git still resolves to the directory holding <dir_name>/ when
+-- Neovim's cwd is a subdirectory (instead of scattering notes per cwd).
+do
+  local config = require("code-sticky.config")
+  h.eq({ ".code-sticky", ".git" }, config.setup({}).root_markers, "default markers unchanged")
+  h.eq({ ".stickies", ".git" }, config.setup({ dir_name = ".stickies" }).root_markers, "markers follow dir_name")
+  h.eq(
+    { ".git" },
+    config.setup({ dir_name = ".stickies", root_markers = { ".git" } }).root_markers,
+    "explicit root_markers are left alone"
+  )
+
+  require("code-sticky").setup({ dir_name = ".stickies" })
+  local root = h.scaffold({ git = false })
+  vim.fn.mkdir(root .. "/.stickies", "p")
+  vim.uv.chdir(root .. "/lua")
+  vim.cmd.edit(root .. "/lua/sample.lua")
+  h.eq(root, store.root(0), "root resolved via the custom dir_name, not cwd")
+  vim.uv.chdir(root)
+  vim.cmd("%bwipeout!")
+  require("code-sticky").setup({})
+end
+
 h.finish()

@@ -104,7 +104,7 @@ require('telescope').load_extension('code_sticky')
 
 ```lua
 require('code-sticky').setup({
-  root_markers = { '.code-sticky', '.git' },
+  root_markers = { '.code-sticky', '.git' }, -- 省略時は { dir_name, '.git' }
   dir_name = '.code-sticky', -- notes.md / archive.md を置くディレクトリ名（プロジェクトルート直下）
   keymaps = {
     jump_next = ']n',
