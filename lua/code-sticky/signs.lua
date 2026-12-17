@@ -73,9 +73,17 @@ function M.jump(direction, count)
   local relpath = store.path_for_storage(root, bufname)
   local status = store.line_status(root, relpath)
 
+  -- Only lines that exist in the buffer are jump targets, mirroring refresh()
+  -- (which draws no sign for them): an entry whose line number now lies past
+  -- the end of the file (the code got shorter) has no sign to land on, and
+  -- clamping it onto the last line would land on (and, with
+  -- jump_opens_float, open a blank sticky for) an unrelated line.
+  local line_count = vim.api.nvim_buf_line_count(bufnr)
   local lnums = {}
   for lnum in pairs(status) do
-    table.insert(lnums, lnum)
+    if lnum >= 1 and lnum <= line_count then
+      table.insert(lnums, lnum)
+    end
   end
   if #lnums == 0 then
     vim.notify("code-sticky: no stickies in this buffer", vim.log.levels.INFO)

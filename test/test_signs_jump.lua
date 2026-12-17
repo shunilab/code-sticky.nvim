@@ -125,6 +125,44 @@ do
   vim.cmd("bwipeout!")
 end
 
+-- An entry whose line number lies past the end of the (since shortened)
+-- file has no sign, so it is not a jump target either: jumping skips it
+-- instead of raising "Invalid cursor line: out of range".
+do
+  local root = h.scaffold() -- lua/sample.lua has 3 lines
+  store.upsert_notes(root, "lua/sample.lua", 2, nil, { "in range" })
+  store.upsert_notes(root, "lua/sample.lua", 99, nil, { "orphan" })
+
+  vim.cmd.edit(root .. "/lua/sample.lua")
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+
+  local ok, err = pcall(signs.jump, "next", 1)
+  h.ok(ok, "jump next past an out-of-range entry does not error: " .. tostring(err))
+  h.eq(2, vim.api.nvim_win_get_cursor(0)[1], "jump next skips the out-of-range entry and wraps to line 2")
+
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  ok, err = pcall(signs.jump, "prev", 1)
+  h.ok(ok, "jump prev past an out-of-range entry does not error: " .. tostring(err))
+  h.eq(2, vim.api.nvim_win_get_cursor(0)[1], "jump prev skips the out-of-range entry and wraps to line 2")
+
+  vim.cmd("bwipeout!")
+end
+
+-- Only out-of-range entries: no jump target at all, cursor stays put.
+do
+  local root = h.scaffold()
+  store.upsert_notes(root, "lua/sample.lua", 99, nil, { "orphan" })
+
+  vim.cmd.edit(root .. "/lua/sample.lua")
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+
+  local ok, err = pcall(signs.jump, "next", 1)
+  h.ok(ok, "jump with only out-of-range entries does not error: " .. tostring(err))
+  h.eq(1, vim.api.nvim_win_get_cursor(0)[1], "cursor does not move when no entry is in range")
+
+  vim.cmd("bwipeout!")
+end
+
 -- B-3: saving notes.md directly (hand-editing it, not via a sticky float)
 -- refreshes signs in the noted code buffer.
 do
