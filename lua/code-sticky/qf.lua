@@ -2,19 +2,6 @@ local store = require("code-sticky.store")
 
 local M = {}
 
-local icons = { memo = "N", question = "?", issue = "!", answered = "N" }
-
----@param entry CodeSticky.Entry
----@return string
-local function first_line(entry)
-  for _, l in ipairs(entry.body) do
-    if l:match("%S") then
-      return l
-    end
-  end
-  return ""
-end
-
 local VALID_CLASSES = { questions = "question", issues = "issue", memos = "memo", answered = "answered" }
 
 --- :CodeSticky qf [questions|issues|memos|answered]
@@ -46,7 +33,7 @@ function M.open(arg)
     table.insert(qf_items, {
       filename = store.resolve_path(root, e.path),
       lnum = e.lnum,
-      text = ("[%s] %s"):format(icons[item.class] or "N", first_line(e)),
+      text = ("[%s] %s"):format(store.class_icons[item.class] or "N", store.first_line(e)),
     })
   end
 

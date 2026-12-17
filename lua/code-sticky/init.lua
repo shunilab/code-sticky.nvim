@@ -50,26 +50,27 @@ function M.dispatch(subcmd)
   local float = require("code-sticky.float")
   local notes = require("code-sticky.notes")
 
-  local jumpfloat_arg
-  if subcmd and subcmd:match("^jumpfloat") then
-    jumpfloat_arg = vim.trim(subcmd:sub(#"jumpfloat" + 1))
-    subcmd = "jumpfloat"
+  -- Split "<subcommand> [argument]" on whitespace, so that e.g. "listfoo"
+  -- is an unknown subcommand rather than "list" with a stray argument.
+  local arg
+  if subcmd then
+    local head, rest = vim.trim(subcmd):match("^(%S*)%s*(.*)$")
+    subcmd = head
+    arg = rest ~= "" and rest or nil
   end
 
-  local qf_arg
-  if subcmd and subcmd:match("^qf") then
-    qf_arg = vim.trim(subcmd:sub(#"qf" + 1))
-    subcmd = "qf"
-  end
-
-  local list_arg
-  if subcmd and subcmd:match("^list") then
-    list_arg = vim.trim(subcmd:sub(#"list" + 1))
-    subcmd = "list"
+  local takes_arg = { list = true, jumpfloat = true, qf = true }
+  if arg and subcmd ~= "" and not takes_arg[subcmd] then
+    vim.notify("code-sticky: '" .. subcmd .. "' takes no argument, got '" .. arg .. "'", vim.log.levels.ERROR)
+    return
   end
 
   if subcmd == "list" then
-    notes.open_list(list_arg ~= "" and list_arg or nil)
+    if arg and arg ~= "archive" then
+      vim.notify("code-sticky: list expects no argument or 'archive', got '" .. arg .. "'", vim.log.levels.ERROR)
+      return
+    end
+    notes.open_list(arg)
   elseif subcmd == "buffer" then
     float.open_at_cursor({ display = "window" })
   elseif subcmd == "archive" then
@@ -79,9 +80,9 @@ function M.dispatch(subcmd)
   elseif subcmd == "redo" then
     M.redo()
   elseif subcmd == "jumpfloat" then
-    M.set_jump_opens_float(jumpfloat_arg ~= "" and jumpfloat_arg or nil)
+    M.set_jump_opens_float(arg)
   elseif subcmd == "qf" then
-    require("code-sticky.qf").open(qf_arg ~= "" and qf_arg or nil)
+    require("code-sticky.qf").open(arg)
   elseif subcmd == "sort" then
     M.sort()
   elseif subcmd == "sweep" then
@@ -196,7 +197,7 @@ function M.sweep()
     vim.notify("code-sticky: no answered entries to sweep", vim.log.levels.INFO)
     return
   end
-  local choice = vim.fn.confirm(#answered .. " 件を archive.md へ移動しますか？", "&Yes\n&No", 2)
+  local choice = vim.fn.confirm(("Move %d answered entries to archive.md?"):format(#answered), "&Yes\n&No", 2)
   if choice ~= 1 then
     return
   end

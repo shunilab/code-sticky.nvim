@@ -580,6 +580,23 @@ function M.classify(entry)
   return base
 end
 
+--- One-character marker per classification, for list UIs (quickfix,
+--- Telescope).
+---@type table<string, string>
+M.class_icons = { memo = "N", question = "?", issue = "!", answered = "N" }
+
+--- First non-blank body line of an entry ("" if the body is blank).
+---@param entry CodeSticky.Entry
+---@return string
+function M.first_line(entry)
+  for _, l in ipairs(entry.body) do
+    if l:match("%S") then
+      return l
+    end
+  end
+  return ""
+end
+
 --- Per-line classification for a file, used by signs.lua. When several
 --- entries share a line, the most severe classification wins
 --- (issue > question > memo/answered).

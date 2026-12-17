@@ -8,19 +8,6 @@ local previewers = require("telescope.previewers")
 
 local store = require("code-sticky.store")
 
-local icons = { memo = "N", question = "?", issue = "!", answered = "N" }
-
----@param entry CodeSticky.Entry
----@return string
-local function first_line(entry)
-  for _, l in ipairs(entry.body) do
-    if l:match("%S") then
-      return l
-    end
-  end
-  return ""
-end
-
 ---@param opts table|nil
 ---@param class_filter table<string, boolean>|nil
 ---@param prompt_title string
@@ -36,7 +23,7 @@ local function picker(opts, class_filter, prompt_title)
         results = items,
         entry_maker = function(item)
           local e = item.entry
-          local display = ("[%s] %s:%d  %s"):format(icons[item.class] or "N", e.path, e.lnum, first_line(e))
+          local display = ("[%s] %s:%d  %s"):format(store.class_icons[item.class] or "N", e.path, e.lnum, store.first_line(e))
           return {
             value = item,
             display = display,
