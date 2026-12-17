@@ -134,14 +134,18 @@ local function flush(bufnr)
     st.index = nil
     st.slot = "primary"
   else
-    store.upsert_notes(st.root, st.path, st.lnum, st.index, lines)
+    -- upsert_notes appends (returning the new position) when the entry at
+    -- st.index is gone, e.g. removed from notes.md outside Neovim; adopt
+    -- that position so later saves update it instead of appending again.
+    st.index = store.upsert_notes(st.root, st.path, st.lnum, st.index, lines)
+    st.slot = tostring(st.index)
   end
 
   if vim.api.nvim_buf_is_valid(bufnr) then
     vim.bo[bufnr].modified = false
   end
 
-  local code_bufnr = vim.fn.bufnr(store.resolve_path(st.root, st.path))
+  local code_bufnr = store.bufnr_for(store.resolve_path(st.root, st.path))
   if code_bufnr ~= -1 then
     require("code-sticky.signs").refresh(code_bufnr)
   end
@@ -191,7 +195,7 @@ local function archive_current(bufnr)
   local winid = vim.fn.bufwinid(bufnr)
   close_and_flush(bufnr, winid ~= -1 and winid or nil)
 
-  local code_bufnr = vim.fn.bufnr(store.resolve_path(st.root, st.path))
+  local code_bufnr = store.bufnr_for(store.resolve_path(st.root, st.path))
   if code_bufnr ~= -1 then
     require("code-sticky.signs").refresh(code_bufnr)
   end

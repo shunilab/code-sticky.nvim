@@ -96,6 +96,28 @@ function M.match_storage_file(path)
   return nil, nil
 end
 
+--- Number of the buffer whose file is exactly `path`, or -1. A bare
+--- `vim.fn.bufnr(path)` falls back to treating `path` as a pattern when no
+--- buffer has that exact name, so it can return an unrelated buffer (e.g.
+--- "notes.md.bak" for "notes.md"); this rejects such partial matches.
+---@param path string
+---@return integer
+function M.bufnr_for(path)
+  local bufnr = vim.fn.bufnr(path)
+  if bufnr == -1 then
+    return -1
+  end
+  local name = vim.api.nvim_buf_get_name(bufnr)
+  if name == path then
+    return bufnr
+  end
+  local real_name, real_path = vim.uv.fs_realpath(name), vim.uv.fs_realpath(path)
+  if real_name and real_name == real_path then
+    return bufnr
+  end
+  return -1
+end
+
 ---@param root string
 ---@return string
 function M.notes_path(root)
@@ -263,7 +285,7 @@ end
 ---@return CodeSticky.Doc
 function M.read_notes(root)
   local path = M.notes_path(root)
-  local bufnr = vim.fn.bufnr(path)
+  local bufnr = M.bufnr_for(path)
   if bufnr ~= -1 and vim.api.nvim_buf_is_loaded(bufnr) and vim.bo[bufnr].modified then
     return M.parse(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
   end
@@ -534,15 +556,18 @@ function M.archive(root, locator)
     end
   end
 
-  local entry = table.remove(doc.entries, pos)
-  M.write_notes(root, doc)
-
+  -- archive.md is written before the entry is dropped from notes.md, so a
+  -- failure in between leaves a duplicate rather than losing the entry.
+  local entry = doc.entries[pos]
   local adoc = M.read_archive(root)
   local stamped = vim.deepcopy(entry)
   stamped.heading_lnum = nil
   stamped.heading_suffix = (" <!-- archived: %s -->"):format(os.date("%Y-%m-%d %H:%M"))
   table.insert(adoc.entries, stamped)
   M.write_archive(root, adoc)
+
+  table.remove(doc.entries, pos)
+  M.write_notes(root, doc)
 
   return entry, group_index
 end
@@ -661,9 +686,7 @@ function M.sweep_answered(root)
   if #swept == 0 then
     return 0
   end
-  doc.entries = remaining
-  M.write_notes(root, doc)
-
+  -- archive.md first, then notes.md (same ordering rationale as M.archive).
   local adoc = M.read_archive(root)
   local stamp = (" <!-- archived: %s -->"):format(os.date("%Y-%m-%d %H:%M"))
   for _, e in ipairs(swept) do
@@ -673,6 +696,9 @@ function M.sweep_answered(root)
     table.insert(adoc.entries, stamped)
   end
   M.write_archive(root, adoc)
+
+  doc.entries = remaining
+  M.write_notes(root, doc)
 
   return #swept
 end

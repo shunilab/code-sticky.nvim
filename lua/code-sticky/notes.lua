@@ -65,17 +65,29 @@ function M.preview()
   end
 
   local abspath = store.resolve_path(root, entry.path)
-  local code_bufnr = vim.fn.bufadd(abspath)
-  vim.fn.bufload(code_bufnr)
-  local total = vim.api.nvim_buf_line_count(code_bufnr)
+  -- Read the code without loading it into a buffer (which would leave a
+  -- hidden buffer behind and fire BufRead autocmds, LSP attach, ...). An
+  -- already-loaded buffer is used as-is so unsaved edits show up.
+  local code_bufnr = store.bufnr_for(abspath)
+  local all, filetype
+  if code_bufnr ~= -1 and vim.api.nvim_buf_is_loaded(code_bufnr) then
+    all = vim.api.nvim_buf_get_lines(code_bufnr, 0, -1, false)
+    filetype = vim.bo[code_bufnr].filetype
+  elseif vim.fn.filereadable(abspath) == 1 then
+    all = vim.fn.readfile(abspath)
+    filetype = vim.filetype.match({ filename = abspath, contents = all }) or ""
+  else
+    vim.notify("code-sticky: file not found: " .. entry.path, vim.log.levels.WARN)
+    return
+  end
   local ctx = config.options.preview.context
   local from = math.max(0, entry.lnum - 1 - ctx)
-  local to = math.min(total, entry.lnum + ctx)
-  local lines = vim.api.nvim_buf_get_lines(code_bufnr, from, to, false)
+  local to = math.min(#all, entry.lnum + ctx)
+  local lines = vim.list_slice(all, from + 1, to)
 
   local scratch = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(scratch, 0, -1, false, lines)
-  vim.bo[scratch].filetype = vim.bo[code_bufnr].filetype
+  vim.bo[scratch].filetype = filetype
   vim.bo[scratch].modifiable = false
 
   local target_row = entry.lnum - 1 - from
@@ -157,7 +169,7 @@ function M.archive_at_cursor()
   require("code-sticky.float").archive_entry(root, entry.path, entry.lnum, group_index)
   vim.cmd("edit!")
 
-  local code_bufnr = vim.fn.bufnr(store.resolve_path(root, entry.path))
+  local code_bufnr = store.bufnr_for(store.resolve_path(root, entry.path))
   if code_bufnr ~= -1 then
     require("code-sticky.signs").refresh(code_bufnr)
   end
