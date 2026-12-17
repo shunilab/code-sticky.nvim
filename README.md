@@ -45,7 +45,7 @@ notes.md 初回作成時、プラグインが冒頭にこの書式を説明す�
 | `:CodeSticky buffer` | 同上だが、フロートでなく通常ウィンドウ（split）で開く |
 | `:CodeSticky list` | `.code-sticky/notes.md` を開く |
 | `:CodeSticky list archive` | `.code-sticky/archive.md` を開く（閲覧用。`K`/`<CR>` のみ、`ga` は張らない） |
-| `:CodeSticky archive` | カーソル行の付箋をアーカイブ。複数あれば `vim.ui.select` で選択 |
+| `:CodeSticky archive` | カーソル行の付箋をアーカイブ。複数あれば `vim.ui.select` で選択。その付箋がフロートで開いていれば、未保存の編集を含めてアーカイブしフロートを閉じる（notes.md の `ga` も同様） |
 | `:CodeSticky undo` | notes.md への直近の変更（保存・削除・アーカイブ）を1つ取り消す。繰り返すとさらに遡れる |
 | `:CodeSticky redo` | `:CodeSticky undo` で取り消した変更をやり直す |
 | `:CodeSticky sort` | notes.md のエントリを (path, 行番号) で安定ソートして書き戻す。`:CodeSticky undo` で戻せる |

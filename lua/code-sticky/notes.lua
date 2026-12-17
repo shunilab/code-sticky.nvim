@@ -137,16 +137,24 @@ function M.archive_at_cursor()
 
   local root = store.root(bufnr)
   local lnum = vim.api.nvim_win_get_cursor(0)[1]
-  local entry = entry_at_lnum(store.read_notes(root), lnum)
+  local doc = store.read_notes(root)
+  local entry = entry_at_lnum(doc, lnum)
   if not entry then
     vim.notify("code-sticky: no entry on this line", vim.log.levels.WARN)
     return
   end
 
-  local archived, group_index = store.archive(root, { heading_lnum = entry.heading_lnum })
-  if archived and group_index then
-    require("code-sticky.float").reindex_after_removal(root, archived.path, archived.lnum, group_index)
+  -- Archive by group identity (rather than heading_lnum) through the float
+  -- module, so a sticky still open on this very entry is closed instead of
+  -- resurrecting it on its next save, and open siblings are reindexed.
+  local group_index
+  for gi, e in ipairs(store.group(doc, entry.path, entry.lnum)) do
+    if e == entry then
+      group_index = gi
+      break
+    end
   end
+  require("code-sticky.float").archive_entry(root, entry.path, entry.lnum, group_index)
   vim.cmd("edit!")
 
   local code_bufnr = vim.fn.bufnr(store.resolve_path(root, entry.path))

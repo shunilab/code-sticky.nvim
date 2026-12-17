@@ -197,6 +197,50 @@ local function archive_current(bufnr)
   end
 end
 
+--- Archive the entry at `index` within the (path, lnum) group from outside
+--- its float (:CodeSticky archive, notes.md's `ga`), keeping any open
+--- stickies consistent. Mirrors archive_current(): if the entry itself is
+--- open in a sticky, its pending edits are saved first (so they end up in
+--- archive.md) and that sticky is then closed, so a later close/:w can't
+--- write the archived entry back into notes.md (or, via its stale index,
+--- over a sibling). Open siblings are reindexed. A sticky whose pending
+--- edit blanks the entry is not flushed (that would delete the entry and
+--- shift the group under `index`); the on-disk entry is archived instead.
+---@param root string
+---@param path string
+---@param lnum integer
+---@param index integer
+---@return CodeSticky.Entry|nil entry
+---@return integer|nil group_index
+function M.archive_entry(root, path, lnum, index)
+  local targets = {}
+  for bufnr, st in pairs(state_by_buf) do
+    if st.root == root and st.path == path and st.lnum == lnum and st.index == index then
+      table.insert(targets, bufnr)
+    end
+  end
+  for _, bufnr in ipairs(targets) do
+    if vim.api.nvim_buf_is_valid(bufnr) and not store.is_blank(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) then
+      flush(bufnr)
+    end
+  end
+
+  local archived, group_index = store.archive(root, { path = path, lnum = lnum, index = index })
+  if not archived then
+    return nil
+  end
+  for _, bufnr in ipairs(targets) do
+    local st = state_by_buf[bufnr]
+    if st then
+      st.closing = true
+      local winid = vim.fn.bufwinid(bufnr)
+      close_and_flush(bufnr, winid ~= -1 and winid or nil)
+    end
+  end
+  M.reindex_after_removal(root, path, lnum, index)
+  return archived, group_index
+end
+
 ---@param bufnr integer
 ---@param display "float"|"window"
 ---@param anchor { winid: integer }|nil beside which to lay out this window; nil anchors at the cursor/opens a plain split

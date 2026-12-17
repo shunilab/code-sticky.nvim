@@ -79,7 +79,8 @@ Neovim 専用（0.10+）。純 Lua、必須依存ゼロ（Telescope はあれば
 
 :CodeSticky archive
 	カーソル行の付箋をアーカイブする。複数あれば |vim.ui.select()|
-	で選択する。
+	で選択する。その付箋がフロートで開いていれば、未保存の編集を
+	含めてアーカイブしフロートを閉じる（notes.md の `ga` も同様）。
 
 :CodeSticky undo
 	notes.md への直近の変更（保存・削除・アーカイブ）を1つ取り消す。

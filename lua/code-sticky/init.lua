@@ -127,8 +127,7 @@ function M.archive_at_cursor()
   end
 
   local function do_archive(index)
-    store.archive(root, { path = relpath, lnum = lnum, index = index })
-    require("code-sticky.float").reindex_after_removal(root, relpath, lnum, index)
+    require("code-sticky.float").archive_entry(root, relpath, lnum, index)
     require("code-sticky.signs").refresh(0)
   end
 

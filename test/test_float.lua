@@ -429,4 +429,101 @@ do
   vim.cmd("%bwipeout!")
 end
 
+--- Shared setup for the "archive an entry that's open in a sticky" tests:
+--- two entries on line 5, both open (index 1 focused first), focus moved
+--- back to the code window.
+local function open_pair_for_archive(root)
+  write_long_sample(root)
+  store.upsert_notes(root, "lua/sample.lua", 5, nil, { "first" })
+  store.upsert_notes(root, "lua/sample.lua", 5, nil, { "second" })
+  vim.cmd.edit(root .. "/lua/sample.lua")
+  local code_win = vim.api.nvim_get_current_win()
+  vim.api.nvim_win_set_cursor(code_win, { 5, 0 })
+  local first = float.open_at_cursor()
+  local second
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    local b = vim.api.nvim_win_get_buf(w)
+    if w ~= first.winid and w ~= code_win then
+      if vim.deep_equal(vim.api.nvim_buf_get_lines(b, 0, -1, false), { "second" }) then
+        second = { bufnr = b, winid = w }
+      end
+    end
+  end
+  vim.api.nvim_set_current_win(code_win)
+  return code_win, first, second
+end
+
+-- :CodeSticky archive on an entry whose sticky is open: the sticky is
+-- closed (with any pending edits archived), it is not resurrected in
+-- notes.md, and the open sibling keeps pointing at the right entry.
+do
+  local root = h.scaffold()
+  local code_win, first, second = open_pair_for_archive(root)
+  h.ok(second ~= nil, "sibling sticky found")
+  vim.api.nvim_buf_set_lines(first.bufnr, 0, -1, false, { "first", "edited before archive" })
+
+  local orig_select = vim.ui.select
+  vim.ui.select = function(_, _, on_choice)
+    on_choice("[1]", 1)
+  end
+  require("code-sticky").archive_at_cursor()
+  vim.ui.select = orig_select
+
+  h.ok(not vim.api.nvim_win_is_valid(first.winid), "archived entry's sticky is closed")
+  if vim.api.nvim_win_is_valid(first.winid) then
+    vim.api.nvim_win_close(first.winid, true) -- what the user would do next
+  end
+  local doc = store.read_notes(root)
+  h.eq(1, #doc.entries, "only the sibling remains in notes.md")
+  h.eq({ "second" }, doc.entries[1].body, "archived entry not resurrected")
+  local adoc = store.read_archive(root)
+  h.eq(1, #adoc.entries, "archived exactly once")
+  h.eq({ "first", "edited before archive" }, adoc.entries[1].body, "pending edits went to archive.md")
+
+  -- the sibling (was index 2) now saves into index 1, not a new entry
+  vim.api.nvim_buf_set_lines(second.bufnr, 0, -1, false, { "second edited" })
+  vim.api.nvim_win_close(second.winid, true)
+  doc = store.read_notes(root)
+  h.eq(1, #doc.entries, "sibling save didn't append a stray entry")
+  h.eq({ "second edited" }, doc.entries[1].body, "sibling save updated the right entry")
+  h.eq(1, #store.read_archive(root).entries, "still archived exactly once")
+  h.ok(vim.api.nvim_win_is_valid(code_win), "code window untouched")
+
+  vim.cmd("%bwipeout!")
+end
+
+-- same via notes.md's `ga`: the open sticky of the archived entry is closed
+-- and an edit typed into it can't overwrite the surviving sibling later.
+do
+  local root = h.scaffold()
+  local code_win, first, second = open_pair_for_archive(root)
+  h.ok(second ~= nil, "sibling sticky found")
+
+  vim.api.nvim_buf_set_lines(first.bufnr, 0, -1, false, { "first edited" })
+
+  vim.api.nvim_set_current_win(code_win)
+  vim.cmd.edit(store.notes_path(root))
+  vim.api.nvim_win_set_cursor(0, { store.read_notes(root).entries[1].heading_lnum, 0 })
+  notes.archive_at_cursor()
+
+  h.ok(not vim.api.nvim_win_is_valid(first.winid), "archived entry's sticky is closed by ga")
+  if vim.api.nvim_win_is_valid(first.winid) then
+    vim.api.nvim_win_close(first.winid, true) -- what the user would do next
+  end
+  local doc = store.read_notes(root)
+  h.eq(1, #doc.entries, "only the sibling remains in notes.md")
+  h.eq({ "second" }, doc.entries[1].body, "sibling body intact (not overwritten via the stale index)")
+  local adoc = store.read_archive(root)
+  h.eq(1, #adoc.entries, "archived exactly once")
+  h.eq({ "first edited" }, adoc.entries[1].body, "pending edits went to archive.md")
+
+  vim.api.nvim_buf_set_lines(second.bufnr, 0, -1, false, { "second edited" })
+  vim.api.nvim_win_close(second.winid, true)
+  doc = store.read_notes(root)
+  h.eq(1, #doc.entries, "sibling save didn't append a stray entry")
+  h.eq({ "second edited" }, doc.entries[1].body, "sibling save updated the right entry")
+
+  vim.cmd("%bwipeout!")
+end
+
 h.finish()
