@@ -241,6 +241,10 @@ sign と開いている付箋の index が自動で追従する。
 `setup()` 経由で登録されるため、lazy.nvim の `opts`/`config` で指定した
 値が正しく反映される（plugin/ の読み込み順に依存しない）。
 
+`keymaps`・`float_keymaps`・`notes_keymaps` の各項目は `false` を指定
+するとそのキーマップだけを張らない（例: `float_keymaps = { close = false }`）。
+`float_keymaps.close` は文字列 1 つでも文字列のリストでも指定できる。
+
 `dir_name` を変更した場合も、notes.md / archive.md のバッファローカル
 マップ（|code-sticky-notes-keymaps|）と保存時の sign 再描画は
 `<root>/<dir_name>/` 下のファイルに対して働く。

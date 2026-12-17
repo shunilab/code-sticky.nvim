@@ -19,14 +19,20 @@ local function apply_default_mappings()
     return
   end
 
+  -- Each mapping can be disabled individually by setting it to `false`.
   local km = config.options.keymaps
-  vim.keymap.set("n", km.jump_next, function()
-    require("code-sticky.signs").jump("next", vim.v.count1)
-  end, { desc = "code-sticky: jump to next sticky" })
-  vim.keymap.set("n", km.jump_prev, function()
-    require("code-sticky.signs").jump("prev", vim.v.count1)
-  end, { desc = "code-sticky: jump to previous sticky" })
-  bound_jump_lhs = { km.jump_next, km.jump_prev }
+  if km.jump_next then
+    vim.keymap.set("n", km.jump_next, function()
+      require("code-sticky.signs").jump("next", vim.v.count1)
+    end, { desc = "code-sticky: jump to next sticky" })
+    table.insert(bound_jump_lhs, km.jump_next)
+  end
+  if km.jump_prev then
+    vim.keymap.set("n", km.jump_prev, function()
+      require("code-sticky.signs").jump("prev", vim.v.count1)
+    end, { desc = "code-sticky: jump to previous sticky" })
+    table.insert(bound_jump_lhs, km.jump_prev)
+  end
 end
 
 ---@param opts table|nil

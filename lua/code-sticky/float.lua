@@ -412,9 +412,13 @@ function M.open_entry(root, path, lnum, index, body, display, opts2)
     end,
   })
 
+  -- Every float keymap can be set to `false` to leave it unbound; `close`
+  -- additionally accepts a single lhs string or a list of them.
   local keymaps = config.options.float_keymaps
   local close_lhs = keymaps.close
-  if type(close_lhs) ~= "table" then
+  if not close_lhs then
+    close_lhs = {}
+  elseif type(close_lhs) ~= "table" then
     close_lhs = { close_lhs }
   end
   for _, lhs in ipairs(close_lhs) do

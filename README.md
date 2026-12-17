@@ -141,6 +141,8 @@ require('code-sticky').setup({
 })
 ```
 
+`keymaps`・`float_keymaps`・`notes_keymaps` の各項目は `false` を指定するとそのキーマップだけを張らない（例: `float_keymaps = { close = false }`）。`float_keymaps.close` は文字列 1 つでも文字列の配列でも指定できる。
+
 `vim.g.code_sticky_default_mappings = false` で `]n` / `[n` のデフォルトマップを無効化できる。`keymaps` は `setup()` 経由で登録されるため、lazy.nvim の `opts`/`config` で指定した値が正しく反映される。
 
 キーマップの衝突に注意: `]n` / `[n` は [vim-unimpaired](https://github.com/tpope/vim-unimpaired) の conflict marker ジャンプと衝突する。`ga` は組み込みの `:ascii` 相当や一部の align 系プラグインの慣習と衝突し得るが、いずれも当プラグインのバッファローカルマップがそれを上書きする形になる。

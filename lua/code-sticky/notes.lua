@@ -166,14 +166,19 @@ end
 --- Attach buffer-local keymaps to an open notes.md (or, with opts.archive,
 --- archive.md) buffer. archive.md is read-only viewing: K/<CR> work but `ga`
 --- (archive) is not bound, since entries there are already archived.
+--- Any of the `notes_keymaps` can be set to `false` to leave it unbound.
 ---@param bufnr integer
 ---@param opts { archive: boolean? }|nil
 function M.attach(bufnr, opts)
   opts = opts or {}
   local km = config.options.notes_keymaps
-  vim.keymap.set("n", km.preview, M.preview, { buffer = bufnr, desc = "code-sticky: preview noted code" })
-  vim.keymap.set("n", km.jump, M.jump, { buffer = bufnr, desc = "code-sticky: jump to noted code" })
-  if not opts.archive then
+  if km.preview then
+    vim.keymap.set("n", km.preview, M.preview, { buffer = bufnr, desc = "code-sticky: preview noted code" })
+  end
+  if km.jump then
+    vim.keymap.set("n", km.jump, M.jump, { buffer = bufnr, desc = "code-sticky: jump to noted code" })
+  end
+  if km.archive and not opts.archive then
     vim.keymap.set("n", km.archive, M.archive_at_cursor, { buffer = bufnr, desc = "code-sticky: archive entry" })
   end
 end
