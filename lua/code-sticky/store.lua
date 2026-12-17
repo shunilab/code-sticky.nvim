@@ -73,6 +73,29 @@ function M.resolve_path(root, stored_path)
   return root .. "/" .. stored_path
 end
 
+--- Tell whether `path` is a project's notes.md or archive.md under the
+--- currently configured `dir_name`, i.e. `<root>/<dir_name>/notes.md` or
+--- `<root>/<dir_name>/archive.md`. Resolved against config.options at call
+--- time (not at plugin/ load time), so a `dir_name` set by a later (or
+--- repeated) setup() is honoured by the autocmds in plugin/.
+---@param path string
+---@return string|nil root
+---@return "notes"|"archive"|nil kind
+function M.match_storage_file(path)
+  if path == nil or path == "" then
+    return nil, nil
+  end
+  path = vim.fs.normalize(path)
+  local dir = vim.fs.normalize(config.options.dir_name)
+  for _, kind in ipairs({ "notes", "archive" }) do
+    local suffix = "/" .. dir .. "/" .. kind .. ".md"
+    if #path > #suffix and path:sub(-#suffix) == suffix then
+      return path:sub(1, #path - #suffix), kind
+    end
+  end
+  return nil, nil
+end
+
 ---@param root string
 ---@return string
 function M.notes_path(root)

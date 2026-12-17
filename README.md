@@ -70,7 +70,7 @@ notes.md が Neovim の外（AI エージェントなど）で編集されてい
 
 ## notes.md 内のキーマップ
 
-`.code-sticky/notes.md` を開くと、以下のバッファローカルマップが有効になる（`:CodeSticky list` 経由でも直接 `:e` でも同じ）。
+`.code-sticky/notes.md`（`dir_name` を変更した場合はそのディレクトリ下の notes.md）を開くと、以下のバッファローカルマップが有効になる（`:CodeSticky list` 経由でも直接 `:e` でも同じ）。
 
 | キー | 動作 |
 |---|---|
@@ -105,6 +105,7 @@ require('telescope').load_extension('code_sticky')
 ```lua
 require('code-sticky').setup({
   root_markers = { '.code-sticky', '.git' },
+  dir_name = '.code-sticky', -- notes.md / archive.md を置くディレクトリ名（プロジェクトルート直下）
   keymaps = {
     jump_next = ']n',
     jump_prev = '[n',

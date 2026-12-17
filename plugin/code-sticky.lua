@@ -35,19 +35,20 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
   end,
 })
 
+-- The storage directory name is configurable (`dir_name`) and setup() may run
+-- after this file is sourced (lazy.nvim etc.) or more than once, so these
+-- autocmds match any notes.md/archive.md and check the path against the
+-- *current* `dir_name` at event time instead of baking it into the pattern.
 vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
   group = augroup,
-  pattern = "*/.code-sticky/notes.md",
+  pattern = { "*/notes.md", "*/archive.md" },
   callback = function(args)
-    require("code-sticky.notes").attach(args.buf)
-  end,
-})
-
-vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
-  group = augroup,
-  pattern = "*/.code-sticky/archive.md",
-  callback = function(args)
-    require("code-sticky.notes").attach(args.buf, { archive = true })
+    local _, kind = require("code-sticky.store").match_storage_file(args.match)
+    if kind == "notes" then
+      require("code-sticky.notes").attach(args.buf)
+    elseif kind == "archive" then
+      require("code-sticky.notes").attach(args.buf, { archive = true })
+    end
   end,
 })
 
@@ -56,9 +57,12 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
 -- sticky floats' indices, same as undo/redo/sort/sweep do.
 vim.api.nvim_create_autocmd("BufWritePost", {
   group = augroup,
-  pattern = "*/.code-sticky/notes.md",
+  pattern = "*/notes.md",
   callback = function(args)
-    local root = vim.fs.dirname(vim.fs.dirname(args.match))
+    local root, kind = require("code-sticky.store").match_storage_file(args.match)
+    if kind ~= "notes" then
+      return
+    end
     require("code-sticky.signs").refresh_all(root)
     require("code-sticky.float").resync(root)
   end,

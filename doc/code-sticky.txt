@@ -137,8 +137,9 @@ ga	フロート内の付箋をアーカイブする（未保存の編集があ�
 ==============================================================================
 4. notes.md 内のキーマップ			*code-sticky-notes-keymaps*
 
-`.code-sticky/notes.md` を開くと、以下のバッファローカルマップが有効に
-なる（|:CodeSticky-list| 経由でも直接 |:edit| でも同じ）。
+`.code-sticky/notes.md`（`dir_name` を変更した場合はそのディレクトリ下
+の notes.md）を開くと、以下のバッファローカルマップが有効になる
+（|:CodeSticky-list| 経由でも直接 |:edit| でも同じ）。
 
 K	カーソル下エントリが指すコード行の周辺をフロートプレビューする
 	（再度 K で閉じる）。
@@ -201,6 +202,7 @@ sign と開いている付箋の index が自動で追従する。
 >
 	require('code-sticky').setup({
 	  root_markers = { '.code-sticky', '.git' },
+	  dir_name = '.code-sticky', -- notes.md / archive.md を置くディレクトリ名
 	  keymaps = {
 	    jump_next = ']n',
 	    jump_prev = '[n',
@@ -238,6 +240,10 @@ sign と開いている付箋の index が自動で追従する。
 `setup()` の呼び出しは必須（引数なしの `{}` でも可）。`keymaps` は
 `setup()` 経由で登録されるため、lazy.nvim の `opts`/`config` で指定した
 値が正しく反映される（plugin/ の読み込み順に依存しない）。
+
+`dir_name` を変更した場合も、notes.md / archive.md のバッファローカル
+マップ（|code-sticky-notes-keymaps|）と保存時の sign 再描画は
+`<root>/<dir_name>/` 下のファイルに対して働く。
 
 キーマップの衝突に注意: `]n` / `[n` は vim-unimpaired の conflict
 marker ジャンプと衝突する。`ga` は組み込みの ascii 系や一部の align
