@@ -155,10 +155,21 @@ end
 --- for the notes.md buffer, so it survives across restarts.
 function M.undo()
   local root = store.root(0)
-  if store.undo_notes(root) then
+  local changed, reason = store.undo_notes(root)
+  if reason == "external_synced" then
+    vim.notify(
+      "code-sticky: notes.md was changed outside Neovim; loaded those changes instead of undoing."
+        .. " Run undo again to revert them",
+      vim.log.levels.WARN
+    )
+  elseif changed then
     require("code-sticky.signs").refresh_all(root)
     require("code-sticky.float").resync(root)
-    vim.notify("code-sticky: undid last notes.md change", vim.log.levels.INFO)
+    if reason == "external_reverted" then
+      vim.notify("code-sticky: undid a change made to notes.md outside Neovim", vim.log.levels.WARN)
+    else
+      vim.notify("code-sticky: undid last notes.md change", vim.log.levels.INFO)
+    end
   else
     vim.notify("code-sticky: nothing to undo", vim.log.levels.INFO)
   end
@@ -193,7 +204,13 @@ end
 --- Redo the most recently undone notes.md mutation. Mirror of `M.undo`.
 function M.redo()
   local root = store.root(0)
-  if store.redo_notes(root) then
+  local changed, reason = store.redo_notes(root)
+  if reason == "external_synced" then
+    vim.notify(
+      "code-sticky: notes.md was changed outside Neovim; loaded those changes instead of redoing",
+      vim.log.levels.WARN
+    )
+  elseif changed then
     require("code-sticky.signs").refresh_all(root)
     require("code-sticky.float").resync(root)
     vim.notify("code-sticky: redid notes.md change", vim.log.levels.INFO)

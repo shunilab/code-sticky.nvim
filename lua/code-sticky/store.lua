@@ -261,49 +261,124 @@ local function notes_bufnr(root)
   return bufnr
 end
 
+--- Undo sequence numbers (per notes.md buffer) of the undo steps created by
+--- sync_from_disk(), i.e. steps that pulled in an edit made outside Neovim.
+--- Used by undo_notes() to tell the caller when an undo reverts such an
+--- external edit. In-memory only: not restored from an 'undofile'.
+---@type table<integer, table<integer, boolean>>
+local external_seqs = {}
+
+--- Force an undo-sync boundary in the current buffer. Without this,
+--- back-to-back changes with no intervening user input (CursorMoved/
+--- InsertLeave/etc, the normal triggers for u_sync()) get merged into a
+--- single undo step, so a single :undo would jump back past more than one
+--- logical mutation. Reassigning 'undolevels' is the standard idiom for
+--- forcing that sync.
+local function undo_sync()
+  vim.bo.undolevels = vim.bo.undolevels
+end
+
+--- Write the notes.md buffer to disk. `write!` rather than `write`: the
+--- buffer's content has already been reconciled with disk by
+--- sync_from_disk() (or, if the buffer has unsaved user edits, is
+--- authoritative by design, see read_notes), so Neovim's "file has been
+--- changed since reading it" confirmation would only block (and hang a
+--- headless/scripted session) without protecting anything.
+---@param bufnr integer
+local function write_buf(bufnr)
+  vim.api.nvim_buf_call(bufnr, function()
+    vim.cmd("silent noautocmd write!")
+  end)
+end
+
+--- If notes.md was changed on disk outside Neovim (e.g. by an AI agent
+--- appending "-> answer" lines) since the hidden buffer last saw it, load the
+--- disk content into the buffer as its own undo step, so that the plugin's
+--- next mutation is stacked on top of the external edit and undoing that
+--- mutation lands back on the externally edited content rather than on a
+--- stale pre-edit snapshot. Skipped while the buffer has unsaved user edits
+--- (those are authoritative, see read_notes) or when the file is missing.
+---@param bufnr integer
+---@param path string
+---@return boolean synced true if external changes were pulled in
+local function sync_from_disk(bufnr, path)
+  if vim.bo[bufnr].modified or vim.fn.filereadable(path) == 0 then
+    return false
+  end
+  local disk = vim.fn.readfile(path)
+  if vim.deep_equal(disk, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) then
+    return false
+  end
+  vim.api.nvim_buf_call(bufnr, function()
+    undo_sync()
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, disk)
+    undo_sync()
+    external_seqs[bufnr] = external_seqs[bufnr] or {}
+    external_seqs[bufnr][vim.fn.undotree().seq_cur] = true
+  end)
+  return true
+end
+
 ---@param root string
 ---@param doc CodeSticky.Doc
 function M.write_notes(root, doc)
   vim.fn.mkdir(vim.fs.dirname(M.notes_path(root)), "p")
   local bufnr = notes_bufnr(root)
+  sync_from_disk(bufnr, M.notes_path(root))
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, M.serialize(doc))
-  vim.api.nvim_buf_call(bufnr, function()
-    vim.cmd("silent noautocmd write")
-    -- Force an undo-sync boundary. Without this, back-to-back write_notes
-    -- calls with no intervening user input (CursorMoved/InsertLeave/etc, the
-    -- normal triggers for u_sync()) get merged into a single undo step, so a
-    -- single :undo would jump back past more than one logical mutation.
-    -- Reassigning 'undolevels' is the standard idiom for forcing that sync.
-    vim.bo.undolevels = vim.bo.undolevels
-  end)
+  write_buf(bufnr)
+  vim.api.nvim_buf_call(bufnr, undo_sync)
 end
 
 --- Undo the most recent notes.md mutation (upsert/delete/archive), restoring
 --- the file to its previous full-file state. Repeatable: each call steps
 --- back one further mutation, same as pressing `u` in the buffer itself.
+---
+--- If notes.md was edited outside Neovim since the plugin last touched it,
+--- nothing is undone: the external edit is first pulled into the undo
+--- history (as its own step) and `false, "external_synced"` is returned, so
+--- the external edit is never silently overwritten by a stale snapshot.
+--- When an undo step being reverted is such a pulled-in external edit, the
+--- undo is performed and `true, "external_reverted"` is returned so the
+--- caller can say so.
 ---@param root string
 ---@return boolean changed
+---@return "external_synced"|"external_reverted"|nil reason
 function M.undo_notes(root)
   local bufnr = notes_bufnr(root)
+  if sync_from_disk(bufnr, M.notes_path(root)) then
+    write_buf(bufnr)
+    return false, "external_synced"
+  end
   local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local reverted_external = false
   vim.api.nvim_buf_call(bufnr, function()
+    local seq = vim.fn.undotree().seq_cur
+    reverted_external = (external_seqs[bufnr] or {})[seq] == true
     pcall(vim.cmd, "silent undo")
   end)
   local after = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   if vim.deep_equal(before, after) then
     return false
   end
-  vim.api.nvim_buf_call(bufnr, function()
-    vim.cmd("silent noautocmd write")
-  end)
-  return true
+  write_buf(bufnr)
+  return true, reverted_external and "external_reverted" or nil
 end
 
---- Redo the most recently undone notes.md mutation. Mirror of `undo_notes`.
+--- Redo the most recently undone notes.md mutation. Mirror of `undo_notes`,
+--- including the external-edit handling: if notes.md was edited outside
+--- Neovim, that edit is pulled in instead of redoing (which also starts a
+--- new undo branch, so the previously undone change can no longer be
+--- redone) and `false, "external_synced"` is returned.
 ---@param root string
 ---@return boolean changed
+---@return "external_synced"|nil reason
 function M.redo_notes(root)
   local bufnr = notes_bufnr(root)
+  if sync_from_disk(bufnr, M.notes_path(root)) then
+    write_buf(bufnr)
+    return false, "external_synced"
+  end
   local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   vim.api.nvim_buf_call(bufnr, function()
     pcall(vim.cmd, "silent redo")
@@ -312,9 +387,7 @@ function M.redo_notes(root)
   if vim.deep_equal(before, after) then
     return false
   end
-  vim.api.nvim_buf_call(bufnr, function()
-    vim.cmd("silent noautocmd write")
-  end)
+  write_buf(bufnr)
   return true
 end
 
